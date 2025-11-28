@@ -36,11 +36,22 @@ async function executeSelect(sql, binds = {}) {
  * @returns {Promise<boolean>} True if successful, false otherwise
  */
 async function executeDML(sql, binds = {}) {
+    const trimmedSql = sql.trim();
+    
+    if (!trimmedSql || trimmedSql.length === 0) {
+        return true;
+    }
+    
+    if (trimmedSql.startsWith('--')) {
+        return true;
+    }
+    
     try {
-        const result = await db.execute(sql, binds, { autoCommit: true });
+        const result = await db.execute(trimmedSql, binds, { autoCommit: true });
         return result.rowsAffected > 0;
     } catch (err) {
         console.error('Error executing DML query:', err);
+        console.error('SQL that failed:', trimmedSql.substring(0, 200));
         throw err;
     }
 }
@@ -51,11 +62,25 @@ async function executeDML(sql, binds = {}) {
  * @returns {Promise<boolean>} True if successful, false otherwise
  */
 async function executeDDL(sql) {
+    const trimmedSql = sql.trim();
+    
+    if (!trimmedSql || trimmedSql.length === 0) {
+        return true;
+    }
+    
+    if (trimmedSql.startsWith('--')) {
+        return true;
+    }
+    
     try {
-        await db.execute(sql, {}, { autoCommit: true });
+        await db.execute(trimmedSql, {}, { autoCommit: true });
         return true;
     } catch (err) {
+        if (err.errorNum === 942 && trimmedSql.toUpperCase().startsWith('DROP')) {
+            return true;
+        }
         console.error('Error executing DDL statement:', err);
+        console.error('SQL that failed:', trimmedSql.substring(0, 100));
         throw err;
     }
 }
@@ -67,14 +92,58 @@ async function executeDDL(sql) {
  */
 async function initializeTables(ddlScript) {
     try {
-        // Split script by semicolons and execute each statement
-        const statements = ddlScript
-            .split(';')
-            .map(s => s.trim())
-            .filter(s => s.length > 0 && !s.startsWith('--'));
+        let cleanedScript = ddlScript
+            .replace(/--.*$/gm, '')
+            .split('\n')
+            .map(line => line.trim())
+            .filter(line => line.length > 0)
+            .join('\n');
         
-        for (const statement of statements) {
-            await executeDDL(statement);
+        const statements = [];
+        let currentStatement = '';
+        let inParentheses = 0;
+        
+        for (let i = 0; i < cleanedScript.length; i++) {
+            const char = cleanedScript[i];
+            
+            if (char === '(') {
+                inParentheses++;
+                currentStatement += char;
+            } else if (char === ')') {
+                inParentheses--;
+                currentStatement += char;
+            } else if (char === ';' && inParentheses === 0) {
+                currentStatement = currentStatement.trim();
+                if (currentStatement.length > 0) {
+                    statements.push(currentStatement);
+                }
+                currentStatement = '';
+            } else {
+                currentStatement += char;
+            }
+        }
+        
+        if (currentStatement.trim().length > 0) {
+            statements.push(currentStatement.trim());
+        }
+        
+        console.log(`Executing ${statements.length} DDL statements...`);
+        
+        for (let i = 0; i < statements.length; i++) {
+            const statement = statements[i].trim();
+            
+            if (!statement || statement.length === 0) {
+                continue;
+            }
+            
+            try {
+                await executeDDL(statement);
+            } catch (err) {
+                if (err.errorNum === 942 && statement.toUpperCase().startsWith('DROP')) {
+                    continue;
+                }
+                throw err;
+            }
         }
         return true;
     } catch (err) {
@@ -90,14 +159,42 @@ async function initializeTables(ddlScript) {
  */
 async function insertSampleData(insertScript) {
     try {
-        // Split script by semicolons and execute each statement
-        const statements = insertScript
+        let cleanedScript = insertScript
+            .replace(/--.*$/gm, '')
+            .split('\n')
+            .map(line => line.trim())
+            .filter(line => line.length > 0)
+            .join('\n');
+        
+        const statements = cleanedScript
             .split(';')
             .map(s => s.trim())
-            .filter(s => s.length > 0 && !s.startsWith('--'));
+            .filter(s => {
+                return s.length > 0 && 
+                       !s.startsWith('--') && 
+                       s.toUpperCase() !== 'COMMIT';
+            });
         
-        for (const statement of statements) {
-            await executeDML(statement);
+        console.log(`Executing ${statements.length} INSERT statements...`);
+        
+        for (let i = 0; i < statements.length; i++) {
+            const statement = statements[i].trim();
+            
+            if (!statement || statement.length === 0) {
+                continue;
+            }
+            
+            try {
+                const success = await executeDML(statement);
+                if (success) {
+                    console.log(`✓ Statement ${i + 1}/${statements.length} executed successfully`);
+                }
+            } catch (err) {
+                console.error(`✗ Error on statement ${i + 1}/${statements.length}:`);
+                console.error(`SQL: ${statement.substring(0, 150)}`);
+                console.error(`Full error:`, err.message);
+                throw err;
+            }
         }
         return true;
     } catch (err) {
