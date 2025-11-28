@@ -1,11 +1,10 @@
 const oracledb = require('oracledb');
 require('dotenv').config();
 
-// Oracle database connection configuration
 const dbConfig = {
     user: process.env.DB_USER || 'your_username',
     password: process.env.DB_PASSWORD || 'your_password',
-    connectString: process.env.DB_CONNECTION_STRING || 'localhost:1521/orcl',
+    connectString: process.env.DB_CONNECTION_STRING || 'localhost:1521/stu',
     poolMin: 2,
     poolMax: 10,
     poolIncrement: 1
@@ -57,11 +56,13 @@ async function execute(sql, binds = {}, options = {}) {
         connection = await getConnection();
         const result = await connection.execute(sql, binds, {
             outFormat: oracledb.OUT_FORMAT_OBJECT,
-            autoCommit: options.autoCommit !== false // Default to true for DML
+            autoCommit: options.autoCommit !== false
         });
         return result;
     } catch (err) {
-        console.error('Error executing SQL:', err);
+        if (!(err.errorNum === 942 && sql.trim().toUpperCase().startsWith('DROP'))) {
+            console.error('Error executing SQL:', err);
+        }
         throw err;
     } finally {
         if (connection) {
