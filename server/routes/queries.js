@@ -81,10 +81,11 @@ router.post('/update', async (req, res) => {
         if (result) {
             res.json({ success: true });
         } else {
-            res.status(500).json({ success: false, message: 'Update failed' });
+            res.status(400).json({ success: false, message: 'Update failed - no rows were updated. The record may not exist or the data is unchanged.', error: 'No rows affected' });
         }
     } catch (err) {
-        res.status(500).json({ success: false, message: 'Error executing update', error: err.message });
+        console.error('Update error details:', err);
+        res.status(500).json({ success: false, message: 'Error executing update', error: err.message || String(err) });
     }
 });
 
