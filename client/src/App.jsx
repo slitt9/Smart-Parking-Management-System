@@ -21,6 +21,7 @@ function App() {
   const [licensePlate, setLicensePlate] = useState('')
   const [parkadeName, setParkadeName] = useState('')
   const [ticketType, setTicketType] = useState('')
+  const [parkadeMinLevels, setParkadeMinLevels] = useState('')
 
   // Insert form states
   const [newEmployee, setNewEmployee] = useState({ name: '', email: '', phone: '', parkadeID: '' })
@@ -195,6 +196,95 @@ function App() {
     
     sql += ` ORDER BY pt.IssueTime DESC`
     await executeQuery(sql, binds)
+  }
+
+
+
+  const runParkadeLevelsJoin = async () => {
+    const minLevels = parseInt(parkadeMinLevels || '0')
+
+    const sql = `
+      SELECT p.ParkadeID,
+             p.Name          AS ParkadeName,
+             l.LevelID,
+             l.FloorNumber,
+             l.TotalCapacity,
+             l.spotsTaken
+      FROM Parkade p
+      JOIN LevelsAtParkade l ON p.ParkadeID = l.ParkadeID
+      WHERE p.ParkadeID IN (
+        SELECT ParkadeID
+        FROM LevelsAtParkade
+        GROUP BY ParkadeID
+        HAVING COUNT(*) >= :minLevels
+      )
+      ORDER BY p.ParkadeID, l.FloorNumber
+    `
+    await executeQuery(sql, { minLevels })
+  }
+
+  const runTicketRevenueByParkade = async () => {
+    const sql = `
+      SELECT p.ParkadeID,
+             p.Name,
+             COUNT(pt.TicketID)       AS TicketCount,
+             NVL(SUM(pt.Amount), 0)   AS TotalRevenue
+      FROM Parkade p
+      LEFT JOIN ParkingTicket pt ON p.ParkadeID = pt.ParkadeID
+      GROUP BY p.ParkadeID, p.Name
+      ORDER BY TotalRevenue DESC
+    `
+    await executeQuery(sql, {})
+  }
+
+  const runHighAverageTicketAmount = async () => {
+    const sql = `
+      SELECT p.ParkadeID,
+             p.Name,
+             AVG(pt.Amount) AS AvgTicketAmount,
+             COUNT(pt.TicketID) AS TicketCount
+      FROM Parkade p
+      JOIN ParkingTicket pt ON p.ParkadeID = pt.ParkadeID
+      GROUP BY p.ParkadeID, p.Name
+      HAVING AVG(pt.Amount) > 60
+      ORDER BY AvgTicketAmount DESC
+    `
+    await executeQuery(sql, {})
+  }
+
+  const runNestedAggregationQuery = async () => {
+    const sql = `
+      SELECT p.ParkadeID,
+             p.Name,
+             AVG(pt.Amount) AS ParkadeAvgAmount
+      FROM Parkade p
+      JOIN ParkingTicket pt ON p.ParkadeID = pt.ParkadeID
+      GROUP BY p.ParkadeID, p.Name
+      HAVING AVG(pt.Amount) > (
+        SELECT AVG(Amount) FROM ParkingTicket
+      )
+      ORDER BY ParkadeAvgAmount DESC
+    `
+    await executeQuery(sql, {})
+  }
+
+  const runDivisionQuery = async () => {
+    const sql = `
+      SELECT u.userID, u.Name
+      FROM "User" u
+      WHERE NOT EXISTS (
+        SELECT t.ParkadeID
+        FROM Tracks t
+        WHERE t.userID = u.userID
+          AND NOT EXISTS (
+            SELECT 1
+            FROM ParkingPassOwns pp
+            WHERE pp.userID = u.userID
+              AND pp.parkadeAccess LIKE t.ParkadeID || '%'
+          )
+      )
+    `
+    await executeQuery(sql, {})
   }
 
   const addEmployee = async () => {
@@ -525,13 +615,14 @@ function App() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-7">
             <TabsTrigger value="search">Search</TabsTrigger>
             <TabsTrigger value="employees">Employees</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
             <TabsTrigger value="vehicles">Vehicles</TabsTrigger>
             <TabsTrigger value="parkades">Parkades</TabsTrigger>
             <TabsTrigger value="tickets">Tickets</TabsTrigger>
+            <TabsTrigger value="analytics">Analytics</TabsTrigger>
           </TabsList>
 
           <TabsContent value="search" className="space-y-4">
@@ -952,16 +1043,31 @@ function App() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex gap-2">
-                    <Input
-                      value={parkadeName}
-                      onChange={(e) => setParkadeName(e.target.value)}
-                      placeholder="Parkade name (leave empty for all)..."
-                      onKeyDown={(e) => e.key === 'Enter' && searchParkades()}
-                    />
-                    <Button onClick={searchParkades} disabled={loading}>
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                    </Button>
+                  <div className="flex flex-col gap-3">
+                    <div className="flex gap-2">
+                      <Input
+                        value={parkadeName}
+                        onChange={(e) => setParkadeName(e.target.value)}
+                        placeholder="Parkade name (leave empty for all)..."
+                        onKeyDown={(e) => e.key === 'Enter' && searchParkades()}
+                      />
+                      <Button onClick={searchParkades} disabled={loading}>
+                        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                    <div className="flex gap-2 items-center">
+                      <Input
+                        type="number"
+                        min="0"
+                        value={parkadeMinLevels}
+                        onChange={(e) => setParkadeMinLevels(e.target.value)}
+                        placeholder="Min # of levels (e.g., 2)"
+                      />
+                      <Button onClick={runParkadeLevelsJoin} disabled={loading} variant="outline" className="w-full">
+                        {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                        View Parkades with ≥ N Levels (JOIN)
+                      </Button>
+                    </div>
                   </div>
                   {renderResults()}
                 </CardContent>
@@ -1150,6 +1256,67 @@ function App() {
               </Card>
             </div>
             {renderMessage()}
+          </TabsContent>
+
+          <TabsContent value="analytics" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Advanced Queries</CardTitle>
+                <CardDescription>
+                  Run aggregation, nested aggregation, and division queries required by the demo rubric.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <h3 className="font-medium text-sm">Aggregation with GROUP BY</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Total tickets and total revenue per parkade.
+                    </p>
+                    <Button onClick={runTicketRevenueByParkade} disabled={loading} className="w-full">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                      Ticket Revenue by Parkade
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="font-medium text-sm">Aggregation with HAVING</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Parkades whose average ticket amount is above $60.
+                    </p>
+                    <Button onClick={runHighAverageTicketAmount} disabled={loading} className="w-full">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                      High Average Ticket Amount
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="font-medium text-sm">Nested Aggregation with GROUP BY</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Parkades whose average ticket amount is above the overall average.
+                    </p>
+                    <Button onClick={runNestedAggregationQuery} disabled={loading} className="w-full">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                      Nested Aggregation Query
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="font-medium text-sm">Division Query</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Users who have passes for every parkade they track.
+                    </p>
+                    <Button onClick={runDivisionQuery} disabled={loading} className="w-full">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                      Division Query
+                    </Button>
+                  </div>
+                </div>
+
+                {renderMessage()}
+                {renderResults()}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>
