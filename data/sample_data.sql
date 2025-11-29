@@ -168,15 +168,15 @@ INSERT INTO ParkadeSensor (deviceID, Location, Status, lastUpdate, ParkadeID, Le
 VALUES ('S06', 'P05 L1 Row B', 'Y', TIMESTAMP '2025-11-23 11:45:00', 'P05', 501, 'S014');
 
 
-INSERT INTO Employee (EmployeesID, Name, Email, PhoneNumber, ParkadeID)
+INSERT INTO Employee (EmployeesID, EmployeeName, Email, PhoneNumber, ParkadeID)
 VALUES (1, 'Mark Lee', 'mark.lee@parking.com', '604-555-1001', 'P01');
-INSERT INTO Employee (EmployeesID, Name, Email, PhoneNumber, ParkadeID)
+INSERT INTO Employee (EmployeesID, EmployeeName, Email, PhoneNumber, ParkadeID)
 VALUES (2, 'Nora Kim', 'nora.kim@parking.com', '604-555-1002', 'P02');
-INSERT INTO Employee (EmployeesID, Name, Email, PhoneNumber, ParkadeID)
+INSERT INTO Employee (EmployeesID, EmployeeName, Email, PhoneNumber, ParkadeID)
 VALUES (3, 'Oscar Patel', 'oscar.patel@parking.com', '604-555-1003', 'P03');
-INSERT INTO Employee (EmployeesID, Name, Email, PhoneNumber, ParkadeID)
+INSERT INTO Employee (EmployeesID, EmployeeName, Email, PhoneNumber, ParkadeID)
 VALUES (4, 'Priya Shah', 'priya.shah@parking.com', '604-555-1004', 'P04');
-INSERT INTO Employee (EmployeesID, Name, Email, PhoneNumber, ParkadeID)
+INSERT INTO Employee (EmployeesID, EmployeeName, Email, PhoneNumber, ParkadeID)
 VALUES (5, 'Quinn Rogers', 'quinn.rogers@parking.com', '604-555-1005', NULL);
 
 COMMIT;
