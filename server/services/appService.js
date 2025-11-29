@@ -47,11 +47,17 @@ async function executeDML(sql, binds = {}) {
     }
     
     try {
+        console.log('Executing DML:', trimmedSql.substring(0, 100));
+        console.log('Binds:', JSON.stringify(binds));
         const result = await db.execute(trimmedSql, binds, { autoCommit: true });
+        console.log('Rows affected:', result.rowsAffected);
         return result.rowsAffected > 0;
     } catch (err) {
         console.error('Error executing DML query:', err);
-        console.error('SQL that failed:', trimmedSql.substring(0, 200));
+        console.error('Error code:', err.errorNum);
+        console.error('Error message:', err.message);
+        console.error('SQL that failed:', trimmedSql);
+        console.error('Binds that failed:', JSON.stringify(binds));
         throw err;
     }
 }
@@ -76,7 +82,13 @@ async function executeDDL(sql) {
         await db.execute(trimmedSql, {}, { autoCommit: true });
         return true;
     } catch (err) {
+        // Ignore errors for DROP statements (object doesn't exist)
         if (err.errorNum === 942 && trimmedSql.toUpperCase().startsWith('DROP')) {
+            return true;
+        }
+        // Ignore errors for CREATE INDEX (index already exists)
+        if (err.errorNum === 955 && trimmedSql.toUpperCase().startsWith('CREATE INDEX')) {
+            console.log('Index already exists, skipping:', trimmedSql.substring(0, 50));
             return true;
         }
         console.error('Error executing DDL statement:', err);
