@@ -3,51 +3,46 @@
 # Change to the directory where the script is located
 cd "$(dirname "$0")"
 
-# File path
+# Path to your .env at the project root
 ENV_FILE_PATH="../../.env"
 
-# Define a range
+# Port search range
 START=50000
 END=55000
+chosen_port=""
 
-# Variables to track if ORACLE_HOST and ORACLE_PORT are found
-found_host=0
-found_port=0
-
-# Check if ORACLE_HOST and ORACLE_PORT variables exist in the .env file
-if grep -q '^ORACLE_HOST=' $ENV_FILE_PATH; then
-    found_host=1
-fi
-if grep -q '^ORACLE_PORT=' $ENV_FILE_PATH; then
-    found_port=1
+# Require DB_CONNECTION_STRING to exist so we can overwrite it
+if ! grep -q '^DB_CONNECTION_STRING=' "$ENV_FILE_PATH"; then
+  echo "ERROR: DB_CONNECTION_STRING not found in the .env file."
+  echo "Please add a line like: DB_CONNECTION_STRING=localhost:1521/stu"
+  exit 1
 fi
 
-# Check if ORACLE_HOST and ORACLE_PORT were found, if not, exit 1
-if [[ $found_host -eq 0 ]] || [[ $found_port -eq 0 ]]; then
-    echo "ERROR: ORACLE_HOST or ORACLE_PORT not found in the .env file."
-    exit 1
-fi
-
-# Loop through the range and check if the port is in use
+# Find a free local port
 for port in $(seq $START $END); do
-    # Use lsof to check if the port is in use
-    if ! lsof -i :$port > /dev/null; then
-        perl -i -pe "s/^ORACLE_HOST=.*/ORACLE_HOST=localhost/" $ENV_FILE_PATH
-        perl -i -pe "s/^ORACLE_PORT=.*/ORACLE_PORT=$port/" $ENV_FILE_PATH
-        chosen_port=$port
-        break
-    fi
+  if ! lsof -i :"$port" >/dev/null 2>&1; then
+    chosen_port="$port"
+    break
+  fi
 done
 
 if [[ -z "$chosen_port" ]]; then
-    echo "No free port found in range 50000-60000."
-    exit 1
+  echo "No free port found in range $START-$END."
+  exit 1
 fi
 
-echo "Building SSH tunnel on port $chosen_port to your oracle database..."
+# Update DB_CONNECTION_STRING to use the chosen local port
+perl -i -pe "s/^DB_CONNECTION_STRING=.*/DB_CONNECTION_STRING=localhost:$chosen_port\/stu/" "$ENV_FILE_PATH"
 
+echo
+echo "Building SSH tunnel on port $chosen_port to your Oracle database..."
+echo "Updated DB_CONNECTION_STRING in .env to: localhost:$chosen_port/stu"
+echo
+echo "IMPORTANT: Keep this terminal window open while developing!"
+echo "The SSH tunnel must remain active for database connections to work."
+echo
+
+# Prompt for CWL and build the tunnel
 read -p "Enter your CWL name: " cwl_name
-
-exec ssh -L $chosen_port:dbhost.students.cs.ubc.ca:1522 $cwl_name@remote.students.cs.ubc.ca
-
-
+echo "Establishing SSH tunnel..."
+exec ssh -L "$chosen_port":dbhost.students.cs.ubc.ca:1522 "$cwl_name"@remote.students.cs.ubc.ca
