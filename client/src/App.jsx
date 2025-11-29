@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { executeSelect, executeInsert, executeUpdate, executeDelete } from '@/services/api'
-import { Database, Search, Loader2, Users, Car, Ticket, Building2, Plus, Edit, Trash2 } from 'lucide-react'
+import { Database, Search, Loader2, Users, Car, Ticket, Building2, Plus, Edit, Trash2, Sun, Moon } from 'lucide-react'
 
 function App() {
   const [activeTab, setActiveTab] = useState('search')
@@ -13,6 +13,12 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('theme') !== 'light'
+    }
+    return true
+  })
 
   // Search form states
   const [employeeName, setEmployeeName] = useState('')
@@ -48,12 +54,26 @@ function App() {
     setSuccess(null)
   }
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const root = document.documentElement
+    if (isDarkMode) {
+      root.classList.add('dark')
+      localStorage.setItem('theme', 'dark')
+    } else {
+      root.classList.remove('dark')
+      localStorage.setItem('theme', 'light')
+    }
+  }, [isDarkMode])
+
   // Clear results when switching tabs
   useEffect(() => {
     setResults(null)
     setError(null)
     setSuccess(null)
   }, [activeTab])
+
+  const toggleTheme = () => setIsDarkMode((prev) => !prev)
 
   const executeQuery = async (sql, binds = {}, isSelect = true) => {
     setLoading(true)
@@ -609,10 +629,22 @@ function App() {
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="container mx-auto max-w-7xl">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold">Smart Parking Management System</h1>
+      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold glow-text">Smart Parking Management System</h1>
           <p className="text-muted-foreground mt-1">Manage parking information</p>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={toggleTheme}
+          aria-pressed={isDarkMode}
+          className="glass-panel border border-border/40 shadow-lg flex items-center gap-2 text-sm font-medium"
+        >
+          {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {isDarkMode ? 'Light mode' : 'Dark mode'}
+        </Button>
+      </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-7">

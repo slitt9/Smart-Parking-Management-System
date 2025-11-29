@@ -4,54 +4,110 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    /* Radiant daylight palette */
+    --background: 210 33% 97%;
+    --foreground: 222 30% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 222 30% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --radius: 0.5rem;
+    --popover-foreground: 222 30% 12%;
+    --primary: 266 85% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 30% 94%;
+    --secondary-foreground: 222 30% 20%;
+    --muted: 210 24% 90%;
+    --muted-foreground: 222 16% 40%;
+    --accent: 187 70% 45%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 3 75% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 29% 85%;
+    --input: 210 29% 85%;
+    --ring: 266 85% 48%;
+    --radius: 0.75rem;
+    --bg-base-1: hsl(210 40% 98%);
+    --bg-base-2: hsl(220 35% 92%);
+    --bg-glow-1: hsla(205, 85%, 60%, 0.2);
+    --bg-glow-2: hsla(280, 70%, 65%, 0.12);
+    --bg-glow-3: hsla(0, 0%, 100%, 0.65);
+
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-feature-settings: "cv11", "ss01";
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
+    --background: 224 35% 3%;
+    --foreground: 210 40% 98%;
+    --card: 227 32% 8%;
+    --card-foreground: 210 40% 98%;
+    --popover: 227 32% 6%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 280 100% 70%;
+    --primary-foreground: 270 100% 98%;
+    --secondary: 215 30% 16%;
+    --secondary-foreground: 210 38% 90%;
+    --muted: 218 18% 23%;
+    --muted-foreground: 220 15% 70%;
+    --accent: 187 72% 48%;
+    --accent-foreground: 190 70% 96%;
+    --destructive: 3 84% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 218 24% 22%;
+    --input: 218 24% 22%;
+    --ring: 280 100% 70%;
+    --bg-base-1: hsl(226 32% 8%);
+    --bg-base-2: hsl(210 30% 6%);
+    --bg-glow-1: hsla(280, 80%, 40%, 0.25);
+    --bg-glow-2: hsla(187, 78%, 45%, 0.2);
+    --bg-glow-3: hsla(0, 0%, 100%, 0.08);
   }
 }
 
 @layer base {
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    min-height: 100vh;
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(circle at 20% 20%, var(--bg-glow-1), transparent 55%),
+      radial-gradient(circle at 80% 0%, var(--bg-glow-2), transparent 45%),
+      linear-gradient(135deg, var(--bg-base-1), var(--bg-base-2));
+  }
+
+  #root {
+    position: relative;
+    isolation: isolate;
+  }
+
+  #root::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, var(--bg-glow-3), transparent 55%);
+    filter: blur(80px);
+    opacity: 0.5;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  ::selection {
+    background: hsla(280, 100%, 70%, 0.35);
+    color: hsl(210 40% 98%);
+  }
+
+  .glass-panel {
+    backdrop-filter: blur(16px) saturate(140%);
+    background-color: hsla(229, 35%, 14%, 0.7);
+    border: 1px solid hsla(210, 40%, 98%, 0.08);
+    box-shadow:
+      0 0 30px hsla(280, 80%, 45%, 0.15),
+      inset 0 1px 0 hsla(0, 0%, 100%, 0.05);
+  }
+
+  .glow-text {
+    text-shadow:
+      0 0 20px hsla(280, 100%, 75%, 0.45),
+      0 0 40px hsla(187, 90%, 60%, 0.35);
   }
 }
 
